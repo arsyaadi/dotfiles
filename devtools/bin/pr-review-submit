@@ -1,0 +1,38 @@
+#!/bin/bash
+# Submit my PENDING review on a PR, keeping the body Claude drafted (GitHub's "Finish your review" box
+# drops it). Only ever run from my own click in SwiftBar: Claude's allowlist doesn't include this.
+# usage: pr-review-submit <pr-url> APPROVE|COMMENT|REQUEST_CHANGES
+url=${1:?usage: pr-review-submit <pr-url> APPROVE|COMMENT|REQUEST_CHANGES} event=${2:?event}
+export PATH="/opt/homebrew/bin:/usr/bin:/bin"
+set -o pipefail
+# which GitHub account runs this (SwiftBar sets PR_GH_ACCOUNT per account); everything below,
+# including Claude's gh calls and the guard scripts, inherits GH_TOKEN
+if [[ -n ${PR_GH_ACCOUNT:-} ]]; then
+  GH_TOKEN=$(gh auth token --user "$PR_GH_ACCOUNT" 2>/dev/null) || { echo "gh account $PR_GH_ACCOUNT not logged in" >&2; exit 1; }
+  export GH_TOKEN
+fi
+[[ $url =~ ^https://github\.com/([^/]+)/([^/]+)/pull/([0-9]+)/?$ ]] || { echo "bad PR url: $url" >&2; exit 2; }
+owner=${BASH_REMATCH[1]} repo=${BASH_REMATCH[2]} num=${BASH_REMATCH[3]}
+case $event in APPROVE) label=Approve ;; COMMENT) label=Comment ;; REQUEST_CHANGES) label="Request changes" ;;
+  *) echo "bad event: $event" >&2; exit 2 ;; esac
+notify() {
+  terminal-notifier -title "PR review · $repo #$num" -message "$1" ${2:+-open "$2"} >/dev/null 2>&1 ||
+    osascript -e 'on run a' -e 'display notification (item 1 of a) with title (item 2 of a)' -e 'end run' \
+      "$1" "PR review · $repo #$num" >/dev/null 2>&1
+}
+
+# pending reviews are only visible to their author, so the PENDING one here is mine
+pending=$(gh api "repos/$owner/$repo/pulls/$num/reviews" --jq '[.[] | select(.state == "PENDING")][0] // empty')
+[[ -n $pending ]] || { notify "No pending review to submit"; exit 1; }
+id=$(jq -r .id <<<"$pending")
+inline=$(gh api "repos/$owner/$repo/pulls/$num/reviews/$id/comments" --jq length)
+
+osascript -e 'on run a' -e 'display dialog (item 1 of a) with title "Submit PR review" buttons {"Cancel", "Submit"} default button "Submit" cancel button "Cancel"' -e 'end run' \
+  "Submit your review on $repo #$num as \"$label\"? ($inline inline comment(s); once submitted it's visible to everyone)" \
+  >/dev/null 2>&1 || exit 0
+
+resp=$(jq -n --arg e "$event" --argjson p "$pending" '{event: $e, body: $p.body}' |
+  gh api -X POST "repos/$owner/$repo/pulls/$num/reviews/$id/events" --input - 2>&1) ||
+  { notify "Submit failed: ${resp:0:100}"; exit 1; }
+notify "Submitted as $label ($inline inline)" "$(jq -r .html_url <<<"$resp")"
+open -g "swiftbar://refreshplugin?name=github"

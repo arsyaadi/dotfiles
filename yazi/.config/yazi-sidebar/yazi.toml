@@ -1,0 +1,4 @@
+# yazi sidebar mode (launched by ssh() in ~/.zshrc): current column only
+[mgr]
+ratio = [0, 1, 0]
+show_hidden = true

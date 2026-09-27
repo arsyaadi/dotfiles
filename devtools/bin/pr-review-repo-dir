@@ -1,0 +1,12 @@
+#!/bin/bash
+# Print the local clone of <owner>/<repo>, matched by its origin remote (folder names can differ).
+# Searches PROJECT_DIRS from ~/.config/devtools/config.sh, in order. Exit 1 if there's no clone.
+source "$HOME/.config/devtools/config.sh" 2>/dev/null || source "$HOME/.config/devtools/config.example.sh"
+want=$(tr '[:upper:]' '[:lower:]' <<<"${1:?usage: pr-review-repo-dir <owner>/<repo>}")
+for root in "${PROJECT_DIRS[@]}"; do for d in "$root"/*/; do
+  [[ -d $d.git ]] || continue
+  # git@github.com:o/r.git, git@<ssh-alias>:o/r.git, https://github.com/o/r(.git) → o/r
+  r=$(git -C "$d" remote get-url origin 2>/dev/null | sed -E 's#^(https?://[^/]+/|[^@]+@[^:]+:)##; s#\.git$##' | tr '[:upper:]' '[:lower:]')
+  [[ $r == "$want" ]] && { echo "${d%/}"; exit 0; }
+done; done
+exit 1

@@ -1,0 +1,171 @@
+// Zed settings
+//
+// For information on how to configure Zed, see the Zed
+// documentation: https://zed.dev/docs/configuring-zed
+//
+// To see all of Zed's default settings without changing your
+// custom settings, run `zed: open default settings` from the
+// command palette (cmd-shift-p / ctrl-shift-p)
+{
+  "context_servers": {
+    "dbhub": {
+      "enabled": true,
+      "remote": false,
+      "command": "npx",
+      "args": [
+        "-y",
+        "@bytebase/dbhub@latest",
+        "--dsn",
+        "mysql://readonly_user:sup3rs3cr3t@127.0.0.1:3306/laravel"
+      ],
+      "env": {}
+    }
+  },
+  "diff_view_style": "split",
+  "cli_default_open_behavior": "new_window",
+  "edit_predictions": {
+    "provider": "copilot"
+  },
+  "agent_servers": {
+    "claude-acp": {
+      "default_config_options": {
+        "mode": "acceptEdits",
+        "model": "sonnet",
+        "effort": "medium"
+      },
+      "type": "registry"
+    },
+    "opencode": {
+      "default_config_options": {
+        "mode": "build",
+        "effort": "medium",
+        "model": "opencode-go/glm-5.1"
+      },
+      "favorite_config_option_values": {
+        "effort": [
+          "high"
+        ],
+        "mode": [
+          "plan"
+        ]
+      },
+      "type": "registry"
+    },
+    "gemini": {
+      "type": "registry"
+    }
+  },
+  "outline_panel": {
+    "dock": "left"
+  },
+  "collaboration_panel": {
+    "dock": "left"
+  },
+  "git_panel": {
+    "tree_view": false,
+    "dock": "right"
+  },
+  "agent": {
+    "dock": "left",
+    "inline_assistant_model": {
+      "provider": "copilot_chat",
+      "model": "gpt-5"
+    },
+    "default_model": {
+      "provider": "copilot_chat",
+      "model": "gpt-4.1"
+    },
+    "model_parameters": [],
+    "commit_message_model": {
+      "provider": "copilot_chat",
+      "model": "gpt-4.1"
+    }
+  },
+  "theme": {
+    "mode": "dark",
+    "light": "One Light",
+    "dark": "Tokyo Night Storm"
+  },
+  "icon_theme": {
+    "mode": "dark",
+    "light": "Catppuccin Latte",
+    "dark": "Catppuccin Latte"
+  },
+  "base_keymap": "VSCode",
+  // cursor
+  "cursor_blink": true,
+  "cursor_shape": "bar",
+  // font
+  "buffer_font_family": "Fira Code",
+  "ui_font_family": "Fira Code",
+  "buffer_font_size": 14,
+  "buffer_font_weight": 300,
+  "ui_font_size": 14,
+  "buffer_line_height": {
+    "custom": 1.8
+  },
+  "buffer_font_features": {
+    "calt": true
+  },
+  // VIM
+  "vim_mode": true,
+  "relative_line_numbers": "wrapped",
+  // Panel
+  "toolbar": {
+    "breadcrumbs": false,
+    "quick_actions": false
+  },
+  "project_panel": {
+    "dock": "right",
+    "entry_spacing": "comfortable"
+  },
+  "tabs": {
+    "file_icons": true,
+    "git_status": true
+  },
+  "preview_tabs": {
+    "enabled": true
+  },
+  "active_pane_modifiers": {
+    "border_size": 2
+  },
+  "bottom_dock_layout": "contained",
+  "confirm_quit": true,
+  "minimap": {
+    "show": "never"
+  },
+  "title_bar": {
+    "show_branch_status_icon": true
+  },
+  // Editor
+  "inlay_hints": {
+    "enabled": true
+  },
+  "auto_signature_help": true,
+  "diagnostics_max_severity": "all",
+  "current_line_highlight": "none",
+  "selection_highlight": false,
+  "linked_edits": true,
+  "use_smartcase_search": true,
+  "show_whitespaces": "selection",
+  // AI
+  "show_edit_predictions": true,
+  // formatter
+  "formatter": "language_server",
+  // git
+  "git": {
+    "branch_picker": {
+      "show_author_name": true
+    },
+    "git_gutter": "tracked_files"
+  },
+  // terminal
+  "terminal": {
+    "copy_on_select": true
+  },
+  // other
+  "telemetry": {
+    "diagnostics": false,
+    "metrics": false
+  }
+}

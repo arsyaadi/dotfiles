@@ -1,0 +1,66 @@
+#!/bin/bash
+# Headless /pr-review: Claude drafts a PENDING review in the background, then a macOS notification
+# (click → PR files tab). Write access is limited to pr-review-post, pinned to this PR.
+# usage: pr-review-headless <pr-url> <repo-name>
+url=${1:?usage: pr-review-headless <pr-url> <repo>} repo=${2:?repo name}
+num=${url%/}; num=${num##*/}
+export PATH="$HOME/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+# which GitHub account runs this (SwiftBar sets PR_GH_ACCOUNT per account); everything below,
+# including Claude's gh calls and the guard scripts, inherits GH_TOKEN
+if [[ -n ${PR_GH_ACCOUNT:-} ]]; then
+  GH_TOKEN=$(gh auth token --user "$PR_GH_ACCOUNT" 2>/dev/null) || { echo "gh account $PR_GH_ACCOUNT not logged in" >&2; exit 1; }
+  export GH_TOKEN
+fi
+
+state=$HOME/.cache/pr-review; mkdir -p "$state"
+# drop review logs older than 30 days (never the .running locks)
+find "$state" -maxdepth 1 -type f \( -name '*.log' -o -name '*.jsonl' \) -mtime +30 -delete 2>/dev/null
+log=$state/$repo-$num.log lock=$state/$repo-$num.running
+# terminal-notifier (clickable) when macOS allows it; otherwise a plain osascript notification.
+# The notification needs a -message; its text is the arg after -message.
+notify() {
+  terminal-notifier -title "PR review · $repo #$num" -group "pr-review-$repo-$num" "$@" >/dev/null 2>&1 && return
+  local msg; msg=$(printf '%s\n' "$@" | awk 'p{print; exit} $0=="-message"{p=1}')
+  osascript -e 'on run a' -e 'display notification (item 1 of a) with title (item 2 of a)' -e 'end run' \
+    "$msg" "PR review · $repo #$num" >/dev/null 2>&1
+}
+
+[[ -e $lock ]] && { notify -message "Already running"; exit 0; }
+touch "$lock"
+trap 'rm -f "$lock"; open -g "swiftbar://refreshplugin?name=github"' EXIT
+open -g "swiftbar://refreshplugin?name=github"   # show the ⏳ state
+notify -message "Reviewing in the background…"
+
+# run inside the local clone so git history works; owner/repo comes from the URL
+slug=${url#https://github.com/}; slug=${slug%/pull/*}
+dir=$(pr-review-repo-dir "$slug") || dir=$HOME   # `cd ""` would silently stay put
+cd "$dir"
+# read-only gh/git + the pinned pending-review poster; anything else is denied in -p mode
+# allow rules match the command prefix, so list pr-review-post by every path form Claude may use
+# disableAllHooks: the global RTK hook rewrites `gh`/`git` to `rtk ...`, which breaks the allow rules
+# and compresses the diff Claude is supposed to review
+PR_REVIEW_URL=$url claude -p "/pr-review $url --headless" --no-session-persistence \
+  --settings '{"disableAllHooks":true}' --output-format stream-json --verbose \
+  --allowedTools "Bash(pr-review-post:*)" "Bash(~/bin/pr-review-post:*)" "Bash($HOME/bin/pr-review-post:*)" \
+    "Bash(gh pr view:*)" "Bash(gh pr diff:*)" "Bash(gh repo view:*)" "Bash(gh api user:*)" \
+    "Bash(git fetch:*)" "Bash(git blame:*)" "Bash(git log:*)" "Bash(git show:*)" "Bash(git diff:*)" "Bash(git merge-base:*)" \
+    "Skill(pr-review)" "Skill(ponytail-review)" \
+  </dev/null >"$state/$repo-$num.jsonl" 2>&1
+rc=$?
+
+# readable log: the final answer, then every denied tool call (full trace stays in the .jsonl)
+jq -rs '(map(select(.type == "result"))[-1].result // "no result (see .jsonl)"),
+  (map(select(.type == "result"))[-1].permission_denials // [] | .[] |
+    "DENIED: \(.tool_name) \(.tool_input.command // (.tool_input | tostring))")' \
+  "$state/$repo-$num.jsonl" >"$log" 2>/dev/null || cp "$state/$repo-$num.jsonl" "$log"
+
+status=$(grep -E '^STATUS:' "$log" | tail -1 | cut -c9-)
+# API-equivalent cost of the run (on a subscription it tracks how much quota it used)
+cost=$(jq -rs 'map(select(.type == "result"))[-1].total_cost_usd // empty | "$\(. * 100 | round / 100)"' \
+  "$state/$repo-$num.jsonl" 2>/dev/null)
+[[ -n $cost ]] && echo "COST: $cost" >>"$log"
+if [[ -n $status ]]; then
+  notify -message "$status${cost:+ ($cost)}" -open "${url%/}/files"
+else
+  notify -message "Failed (exit $rc). Click for the log." -open "file://$log" -sound Basso
+fi
