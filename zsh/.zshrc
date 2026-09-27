@@ -370,20 +370,23 @@ _warp_ssh_pick() {
 zle -N _warp_ssh_pick
 bindkey '^S' _warp_ssh_pick
 
-# ── gh: side-project account inside its repos, work (active) account elsewhere ──
-# side-project repos are the ones cloned through the SSH alias named after GH_SIDE_ACCOUNT, or owned by it
-# (GH_SIDE_ACCOUNT comes from ~/.config/devtools/config.sh).
-source ~/.config/devtools/config.sh 2>/dev/null || source ~/.config/devtools/config.example.sh
+# ── gh: run as the logged-in gh account that matches the repo, else the active account ──
+# A repo matches account X when it was cloned through an SSH alias named X (git@X:owner/repo) or is
+# owned by X. No config: any account from `gh auth login` works.
 # Scripts (SwiftBar, pr-review) call the gh binary directly, so they always use the active account.
 gh() {
-  local origin token
+  local origin cand token
   origin=$(git remote get-url origin 2>/dev/null)
-  if [[ -n $GH_SIDE_ACCOUNT && ( $origin == git@$GH_SIDE_ACCOUNT:* || $origin == *github.com[:/]$GH_SIDE_ACCOUNT/* ) ]] &&
-     token=$(command gh auth token --user "$GH_SIDE_ACCOUNT" 2>/dev/null) && [[ -n $token ]]; then
-    GH_TOKEN=$token command gh "$@"
-  else
-    command gh "$@"
+  if [[ -n $origin ]]; then
+    # candidates: the SSH host alias (git@<alias>:…) and the repo owner
+    for cand in ${${origin#*@}%%:*} ${${origin%/*}##*[:/]}; do
+      [[ $cand == github.com || $cand == https || -z $cand ]] && continue
+      if token=$(command gh auth token --user "$cand" 2>/dev/null) && [[ -n $token ]]; then
+        GH_TOKEN=$token command gh "$@"; return
+      fi
+    done
   fi
+  command gh "$@"
 }
 
 # machine-local settings and secrets (gitignored in the dotfiles repo)

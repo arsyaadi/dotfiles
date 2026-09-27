@@ -33,7 +33,7 @@ info=$(pr-threads "$url") || fail "Couldn't load the PR threads"
 [[ $(jq -r .mine <<<"$info") == true ]] || fail "Not my PR"
 [[ $(jq '.threads | length' <<<"$info") -gt 0 ]] || fail "No unresolved review comments"
 branch=$(jq -r .headRefName <<<"$info")
-clone=$(pr-review-repo-dir "$slug") || fail "No local clone of $slug in PROJECT_DIRS (~/.config/devtools/config.sh)"
+clone=$(pr-review-repo-dir "$slug") || fail "No local clone of $slug found under ~ (clone it first)"
 git -C "$clone" fetch origin "$branch" --quiet || fail "git fetch origin $branch failed"
 
 # Where to work: the checkout that already has the branch (if clean), else a fresh worktree

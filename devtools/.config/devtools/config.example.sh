@@ -1,18 +1,13 @@
-# Shared settings for the local dev tools (SwiftBar plugins, ~/bin/pr-*, the gh wrapper in .zshrc).
-# Copy to config.sh (gitignored) and edit:
-#   cp ~/.config/devtools/config.example.sh ~/.config/devtools/config.sh
-# Sourced by bash and zsh. No secrets here; tokens come from `gh auth`.
+# Optional overrides for the local dev tools (SwiftBar GitHub menu, ~/bin/pr-*).
+# Everything works without this file. To override something:
+#   cp ~/.config/devtools/config.example.sh ~/.config/devtools/config.sh   (gitignored)
+# and uncomment what you need. Sourced by bash; no secrets here (tokens come from `gh auth`).
 
-# Where local clones live, searched in order. The PR tools match repos by their origin remote, so
-# folder names don't have to match repo names. On duplicates the first directory wins.
-PROJECT_DIRS=("$HOME/code/work" "$HOME/code/personal")
+# Where to look for local clones first, in order. By default the tools scan $HOME for a clone whose
+# origin remote matches the PR's repo, and pick the most recently used one if there are several.
+# Set this when you want a specific folder to win.
+# PROJECT_DIRS=("$HOME/code/work" "$HOME/code/personal")
 
-# gh accounts shown in the SwiftBar GitHub menu, in this order. Each must be logged in
-# (`gh auth login`, check with `gh auth status`). Keep the work account active:
-#   gh auth switch --user work-login
-GH_ACCOUNTS=(work-login personal-login)
-
-# Side-project account for the `gh` wrapper in .zshrc: inside repos cloned through an SSH host alias
-# with this name (git@personal-login:owner/repo.git) or owned by it, gh runs as this account.
-# Leave empty to always use the active account.
-GH_SIDE_ACCOUNT=personal-login
+# Which gh accounts the SwiftBar GitHub menu shows, in this order. By default: every account from
+# `gh auth status`, the active one first.
+# GH_ACCOUNTS=(work-login personal-login)

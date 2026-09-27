@@ -8,8 +8,13 @@
 # Every action runs as that account (PR_GH_ACCOUNT → GH_TOKEN in the scripts).
 
 export PATH=/opt/homebrew/bin:/usr/bin:/bin
-source "$HOME/.config/devtools/config.sh" 2>/dev/null || source "$HOME/.config/devtools/config.example.sh"   # GH_ACCOUNTS: gh auth accounts, shown in this order
-ACCOUNTS=("${GH_ACCOUNTS[@]}")
+# accounts: GH_ACCOUNTS from ~/.config/devtools/config.sh if set, else every logged-in gh account (active first)
+[[ -f $HOME/.config/devtools/config.sh ]] && source "$HOME/.config/devtools/config.sh"
+if (( ${#GH_ACCOUNTS[@]} )); then
+  ACCOUNTS=("${GH_ACCOUNTS[@]}")
+else
+  ACCOUNTS=($(gh auth status --json hosts --jq '.hosts["github.com"] | sort_by(.active | not) | .[].login' 2>/dev/null))
+fi
 
 # "Review with Claude (interactive)": new Ghostty window in the local clone running /pr-review.
 # Apps launched via `open` don't inherit env, so the new shell fetches the account's token itself.
