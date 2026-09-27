@@ -1,6 +1,6 @@
 ---
 description: Review a GitHub PR for bugs and draft the findings as a PENDING review (only visible to me until I submit)
-argument-hint: [pr-url] [--lean] [--headless]
+argument-hint: "[pr-url] [--lean] [--headless]"
 model: claude-sonnet-5
 effort: medium
 allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh repo view:*), Bash(gh api user:*), Bash(git fetch:*), Bash(git blame:*), Bash(git log:*), Bash(git show:*), Bash(git diff:*), Bash(git merge-base:*)
@@ -94,7 +94,8 @@ are part of the PR's purpose. Don't build or run tests.
 
 ## 5. `--lean` only: over-engineering pass
 
-If `--lean` was passed, run the `ponytail-review` skill on the diff. Keep its findings in a
+If `--lean` was passed, run the `ponytail-review` skill on the diff (from the ponytail plugin; if
+it isn't installed, skip this pass and say so). Keep its findings in a
 separate group labelled `nit (non-blocking)`. They are not scored and never block the merge.
 
 ## 6. Show me before posting

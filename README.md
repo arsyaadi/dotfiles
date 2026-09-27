@@ -57,6 +57,11 @@ From the GitHub menu, or from Claude Code directly:
   worktree and opens it in Zed. I go through the diff, then either let the script commit, push and
   reply, or push myself and have it reply afterwards. Replies resolve the threads.
 
+`/pr-review --lean` adds an over-engineering pass that needs the
+[ponytail](https://github.com/DietrichGebert/ponytail) plugin:
+`claude plugin marketplace add DietrichGebert/ponytail && claude plugin install ponytail@ponytail`.
+Everything else only needs what's in the `claude` and `devtools` packages.
+
 Claude never submits a review or pushes code on its own. Every write to GitHub goes through a small
 script that decides what's allowed (`pr-review-post`, `pr-thread-reply`), and pushes are never
 forced.
