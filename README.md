@@ -44,8 +44,8 @@ live config, so editing them here edits the real thing.
 
 ## PR review and fix
 
-That lives in its own repo now: [pr-tools](https://github.com/arsyaadi/pr-tools), a Claude Code
-plugin with `/pr-tools:pr-review`, `/pr-tools:pr-fix` and the GitHub menu bar. Install it separately
+That lives in its own repo now: [pr-tools](https://github.com/arsyaadi/pr-tools), with `/pr-review`,
+`/pr-fix` (Claude Code, Codex, Antigravity) and the GitHub menu bar. Install it separately
 (see Install below). My settings for it are in `~/.config/pr-tools/config` (not committed).
 
 ## Install
@@ -55,15 +55,15 @@ git clone git@github.com:arsyaadi/dotfiles.git ~/Desktop/projects/dotfiles
 cd ~/Desktop/projects/dotfiles
 brew bundle --file=Brewfile
 stow -t ~ zsh starship ghostty zellij yazi nvim lvim zed swiftbar
-claude plugin marketplace add arsyaadi/pr-tools && claude plugin install pr-tools@pr-tools
+curl -fsSL https://raw.githubusercontent.com/arsyaadi/pr-tools/main/install.sh | bash
 ```
 
 After that:
 
 1. `gh auth login` for each GitHub account, then `gh auth switch --user <work account>`. The GitHub
    menu and the `gh` wrapper pick the accounts up from there.
-2. SwiftBar: set the plugin folder to `~/.config/swiftbar` and turn on launch at login, then run
-   `/pr-tools:setup-menubar` in Claude Code for the GitHub menu.
+2. SwiftBar: set the plugin folder to `~/.config/swiftbar` and turn on launch at login, then re-run
+   the pr-tools installer for the GitHub menu.
 3. Put secrets in `~/.zshrc.local`.
 
 ## Notes
