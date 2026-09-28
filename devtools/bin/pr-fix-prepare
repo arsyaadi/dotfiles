@@ -51,21 +51,23 @@ else
   dir=$cache/$key mode=worktree
   git -C "$clone" worktree add --quiet --track -B "$branch" "$dir" "origin/$branch" || fail "git worktree add failed"
 fi
+# the Claude session is kept (and its id stored) so pr-fix-followup can resume it with my feedback
+session=$(uuidgen | tr '[:upper:]' '[:lower:]')
 jq -n --arg url "$url" --arg repo "$repo" --arg num "$num" --arg dir "$dir" --arg mode "$mode" \
-  --arg clone "$clone" --arg branch "$branch" --arg base "$(git -C "$dir" rev-parse HEAD)" \
-  '{url: $url, repo: $repo, num: $num, dir: $dir, mode: $mode, clone: $clone, branch: $branch, base: $base}' >"$state"
+  --arg clone "$clone" --arg branch "$branch" --arg base "$(git -C "$dir" rev-parse HEAD)" --arg session "$session" \
+  '{url: $url, repo: $repo, num: $num, dir: $dir, mode: $mode, clone: $clone, branch: $branch, base: $base, session: $session}' >"$state"
 cd "$dir" || fail "cd $dir failed"
 
 if [[ $mode_arg == --interactive ]]; then
   # apps launched via `open` don't inherit our env, so the new shell fetches the token itself
   open -na Ghostty.app --args --working-directory="$dir" -e zsh -lic \
-    "${PR_GH_ACCOUNT:+export GH_TOKEN=\$(gh auth token --user $PR_GH_ACCOUNT); }PR_FIX_URL='$url' claude '/pr-fix $url --notes $notes'; zed '$dir'"
+    "${PR_GH_ACCOUNT:+export GH_TOKEN=\$(gh auth token --user $PR_GH_ACCOUNT); }PR_FIX_URL='$url' claude --session-id $session '/pr-fix $url --notes $notes'; zed '$dir'"
   exit 0
 fi
 
 # Headless: file edits only inside this checkout (acceptEdits) + the notes file; read-only git.
 # disableAllHooks: the global RTK hook rewrites git commands and breaks the allow rules.
-PR_FIX_URL=$url claude -p "/pr-fix $url --notes $notes --headless" --no-session-persistence \
+PR_FIX_URL=$url claude -p "/pr-fix $url --notes $notes --headless" --session-id "$session" \
   --settings '{"disableAllHooks":true}' --permission-mode acceptEdits --add-dir "$cache" \
   --output-format stream-json --verbose \
   --allowedTools "Bash(pr-threads:*)" "Bash(git status:*)" "Bash(git diff:*)" "Bash(git log:*)" \

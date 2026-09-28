@@ -31,10 +31,15 @@ for k in dir mode clone branch base; do printf -v "$k" '%s' "$(jq -r ".$k" "$sta
 touch "$lock"; trap 'rm -f "$lock"; open -g "swiftbar://refreshplugin?name=github"' EXIT
 cd "$dir" || fail "Missing checkout $dir"
 
-cleanup() {   # drop our worktree + state once nothing is left in it
-  [[ -z $(git status --porcelain) ]] || return 0
-  [[ $mode == worktree ]] && { cd "$clone" && git worktree remove "$dir"; }
-  rm -f "$state" "$notes"
+cleanup() {   # after replying: drop our worktree (leftover edits are stashed, not lost) and the state
+  leftovers=
+  if [[ $mode == worktree ]]; then
+    if [[ -n $(git status --porcelain) ]]; then
+      git stash push --include-untracked --quiet -m "pr-fix leftovers $repo#$num" && leftovers=1
+    fi
+    cd "$clone" && git worktree remove --force "$dir"
+  fi
+  rm -f "$state" "$notes"   # inplace mode: your own checkout stays as it is
 }
 
 case $action in
@@ -76,4 +81,4 @@ done < <(jq -c '.threads[] | select(.kind == "fix")' "$notes")
 open_items=$(jq '[.threads[] | select(.kind != "fix")] | length' "$notes")
 
 cleanup
-notify "Pushed ${remote:0:7}: replied & resolved $replied thread(s)$( ((open_items)) && echo ", $open_items question/skip left for you")" "${url%/}/files"
+notify "Pushed ${remote:0:7}: replied & resolved $replied thread(s)$( ((open_items)) && echo ", $open_items question/skip left for you")$([[ -n $leftovers ]] && echo "; unpushed edits stashed (git stash list)")" "${url%/}/files"

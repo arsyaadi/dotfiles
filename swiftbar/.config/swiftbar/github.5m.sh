@@ -67,7 +67,15 @@ for a in "${ACCOUNTS[@]}"; do
   j=$(<"$tmp/$a"); jq -e .data >/dev/null 2>&1 <<<"$j" || continue
   total=$((total + $(jq '.data.review.nodes | length' <<<"$j") + $(changed_tsv "$j" | grep -c .)))
 done
-echo "$total | sfimage=arrow.triangle.pull"
+# while Claude is reviewing or fixing comments: sync symbol + how many jobs are running;
+# otherwise: PR symbol + how many PRs wait for my review. Each running job holds a .running lock,
+# and the runners refresh this plugin when they start and finish.
+running=$(find "$HOME/.cache/pr-review" "$HOME/.cache/pr-fix" -maxdepth 1 -name '*.running' 2>/dev/null | grep -c .)
+if (( running )); then
+  echo "$running | sfimage=arrow.triangle.2.circlepath"
+else
+  echo "$total | sfimage=arrow.triangle.pull"
+fi
 echo "---"
 
 gray="color=#8e8e93,#98989d size=11"
@@ -139,6 +147,9 @@ for a in "${ACCOUNTS[@]}"; do
     elif [[ -f $fix/$r-$num.json ]]; then
       dir=$(jq -r .dir "$fix/$r-$num.json"); base=$(jq -r .base "$fix/$r-$num.json")
       echo "----    Fixes ready: open in Zed | bash=/usr/local/bin/zed param1=$dir terminal=false $act"
+      follow="$as param2=$HOME/bin/pr-fix-followup param3=$url param4=$r terminal=false $act"
+      echo "----    Follow up with Claude… | $follow"
+      echo "----    Follow up with Claude (interactive) | $follow param5=--interactive"
       echo "----    Commit, push and reply | $finish param5=commit"
       echo "----    Reply to fixed threads$([[ $head != "$base" ]] && echo " (pushed)") | $finish param5=reply"
       echo "----    Discard fixes | $finish param5=discard $red"
