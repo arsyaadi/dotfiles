@@ -3,7 +3,6 @@
 *.bak-*
 # machine-local settings and secrets
 .zshrc.local
-devtools/.config/devtools/config.sh
 # app state, not config
 zed/.config/zed/conversations/
 zed/.config/zed/prompts/
