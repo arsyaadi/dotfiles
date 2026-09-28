@@ -1,0 +1,5 @@
+# Enter on a file opens it in vim in the ssh pane (on the server); on a directory it enters it.
+[[mgr.prepend_keymap]]
+on = "<Enter>"
+run = "plugin pane-sync open"
+desc = "Enter directory, or open file in vim in the ssh pane"

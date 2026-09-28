@@ -322,7 +322,9 @@ ssh() {
 
   tab=$(zellij action list-panes -a | awk -v p=terminal_$ZELLIJ_PANE_ID '{for(i=3;i<=NF;i++) if($i==p){print $1; exit}}')
   zellij action rename-tab -t $tab "🔒 $h"
-  side=$(zellij action new-pane -d right -n "📁 $h" -- env YAZI_CONFIG_HOME=$HOME/.config/yazi-sidebar yazi "sftp://$n")
+  # YAZI_SSH_PANE: the sidebar's pane-sync plugin cds / opens vim in this pane
+  side=$(zellij action new-pane -d right -n "📁 $h" -- env YAZI_CONFIG_HOME=$HOME/.config/yazi-sidebar \
+    YAZI_SSH_PANE=terminal_$ZELLIJ_PANE_ID yazi "sftp://$n")
   zellij action move-pane -p $side left
   repeat 4 zellij action resize -p $side decrease right   # ~30% width
   zellij action focus-pane-id terminal_$ZELLIJ_PANE_ID
@@ -333,6 +335,7 @@ for f in ~/.bash_profile ~/.bash_login ~/.profile; do [ -r "$f" ] && { . "$f"; b
 __warp_title() { printf "\033]2;%s:%s\007" "${HOSTNAME%%.*}" "${PWD/#$HOME/\~}"; }
 __warp_git() { local b; b=$(git branch --show-current 2>/dev/null) && [ -n "$b" ] && printf " (%s)" "$b"; }
 PROMPT_COMMAND="__warp_title${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+HISTCONTROL=ignorespace${HISTCONTROL:+:$HISTCONTROL}
 PS1="\[\e[1;31m\]\u@\h\[\e[0m\]:\[\e[1;34m\]\w\[\e[0;35m\]\$(__warp_git)\[\e[0m\]\n\$ "'
   b64=$(print -rn -- $rc | base64 | tr -d '\n')
   {
