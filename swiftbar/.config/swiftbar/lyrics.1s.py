@@ -6,10 +6,13 @@
 # <swiftbar.hideSwiftBar>true</swiftbar.hideSwiftBar>
 # Lirik sinkron lagu YT Music (Brave) dari LiriQo (Apple Music, Musixmatch, LRCLIB, YT Music, dll).
 # Butuh: Brave > View > Developer > Allow JavaScript from Apple Events.
-import hashlib, json, os, socket, subprocess, time, urllib.parse, urllib.request, uuid
+import hashlib, json, os, socket, subprocess, sys, time, urllib.parse, urllib.request, uuid
 
 OFFSET = 0.5  # detik; naikin kalau lirik telat, turunin kalau kecepetan
 CACHE = os.path.expanduser("~/.cache/swiftbar-lyrics")
+# jendela karaoke melayang: source di sebelah repo (gak di folder plugin, biar gak ke-stow jadi plugin)
+KARAOKE_SRC = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "swiftbar-karaoke", "karaoke.swift")
+KARAOKE_BIN = os.path.join(CACHE, "lyrics-karaoke")
 RETRY_AFTER = 60  # detik; jangan spam LiriQo tiap detik pas lagi error
 API = "https://api.liriqo-alfarrizi.my.id/v1/lyrics?"
 # LiriQo wajibin User-Agent + X-Client-ID yang stabil per instalasi (mulai 7 Jan 2027)
@@ -48,8 +51,31 @@ def fetch(song):
             "src": p.get("upstreamProvider") or p.get("provider") or ""}
 
 
+def song_key(song):
+    return song.get("id") or hashlib.md5(f"{song['t']}|{song['a']}".encode()).hexdigest()
+
+
+def write_now(song):
+    # dibaca jendela karaoke; dia interpolasi posisi sendiri dari ts biar gak loncat per detik
+    os.makedirs(CACHE, exist_ok=True)
+    tmp = os.path.join(CACHE, "now.json.tmp")
+    json.dump({"key": song_key(song), "t": song["t"], "a": song["a"], "p": song["p"] + OFFSET,
+               "paused": song["paused"], "ts": time.time()}, open(tmp, "w"))
+    os.replace(tmp, os.path.join(CACHE, "now.json"))
+
+
+def toggle_karaoke():
+    if subprocess.run(["pkill", "-x", "lyrics-karaoke"]).returncode == 0:
+        return  # lagi jalan -> ditutup
+    if not os.path.exists(KARAOKE_BIN) or os.path.getmtime(KARAOKE_SRC) > os.path.getmtime(KARAOKE_BIN):
+        os.makedirs(CACHE, exist_ok=True)
+        subprocess.run(["swiftc", "-O", KARAOKE_SRC, "-o", KARAOKE_BIN], check=True)
+    subprocess.Popen([KARAOKE_BIN], start_new_session=True,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def lyrics(song):
-    key = song.get("id") or hashlib.md5(f"{song['t']}|{song['a']}".encode()).hexdigest()
+    key = song_key(song)
     path = os.path.join(CACHE, key + ".json")
     if os.path.exists(path):
         data = json.load(open(path))
@@ -79,18 +105,20 @@ def main():
         song = None
     if not song or not song.get("t"):
         return  # output kosong = item disembunyiin
+    write_now(song)
     header = f"{song['t']} — {song['a']}"
     opts = "emojize=false symbolize=false"
+    karaoke = f"🎤 Karaoke window (buka/tutup) | bash={__file__} param1=karaoke terminal=false refresh=false"
     try:
         lyr = lyrics(song)
     except Exception:
-        print(f"♪ {esc(header)} | length=60 {opts}\n---\nGagal ambil lirik, coba lagi {RETRY_AFTER}s | color=#f38ba8")
+        print(f"♪ {esc(header)} | length=60 {opts}\n---\nGagal ambil lirik, coba lagi {RETRY_AFTER}s | color=#f38ba8\n{karaoke}")
         return
     src = f"{esc(header)} · {lyr['src']}" if lyr["src"] else esc(header)
 
     lines = sorted(lyr["lines"])
     if not lines:
-        print(f"♪ {esc(header)} | length=60 {opts}\n---\n{src} | size=12 color=#9399b2 {opts}\n---")
+        print(f"♪ {esc(header)} | length=60 {opts}\n---\n{src} | size=12 color=#9399b2 {opts}\n{karaoke}\n---")
         for l in lyr["plain"].splitlines() or ["Lirik gak ketemu"]:
             print(f"{esc(l)} | {opts}" if l.strip() else "♪ | color=#6c7086 size=8")
         return
@@ -102,6 +130,7 @@ def main():
     print(f"{icon} {esc(cur) if cur else esc(header)} | length=60 {opts}")
     print("---")
     print(f"{src} | size=12 color=#9399b2 {opts}")
+    print(karaoke)
     print("---")
     for n in range(max(0, i - 3), min(len(lines), i + 8)):
         style = "color=#fab387" if n == i else "color=#9399b2"
@@ -109,4 +138,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    toggle_karaoke() if sys.argv[1:] == ["karaoke"] else main()
