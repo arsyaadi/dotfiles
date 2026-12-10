@@ -42,8 +42,10 @@ def now_playing():
 
 def fetch(song):
     # tanpa video ID: YT Music gabungin semua kredit ("mpq, A, & B"), ambil artis utama aja
+    # pas ganti lagu durasi video sempet null ~3 detik -> kirim tanpa durasi (API tetap match)
     q = ({"v": song["id"]} if song.get("id") else
-         {"title": song["t"], "artist": song["a"].split(",")[0].split(" & ")[0], "duration": round(song["d"])})
+         {"title": song["t"], "artist": song["a"].split(",")[0].split(" & ")[0],
+          **({"duration": round(song["d"])} if song.get("d") else {})})
     with urllib.request.urlopen(urllib.request.Request(API + urllib.parse.urlencode(q), headers=HEADERS), timeout=20) as r:
         p = json.load(r).get("primary") or {}
     return {"lines": [[l["start"] / 1000, l.get("text", "")] for l in p.get("timed") or []],
@@ -74,6 +76,16 @@ def toggle_karaoke():
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def refetch():
+    # hapus cache lagu ini (termasuk backoff error) -> run berikutnya fetch ulang
+    song = now_playing()
+    if song and song.get("t"):
+        try:
+            os.remove(os.path.join(CACHE, song_key(song) + ".json"))
+        except FileNotFoundError:
+            pass
+
+
 def lyrics(song):
     key = song_key(song)
     path = os.path.join(CACHE, key + ".json")
@@ -86,8 +98,8 @@ def lyrics(song):
     os.makedirs(CACHE, exist_ok=True)
     try:
         data = fetch(song)
-    except Exception:
-        json.dump({"err": time.time()}, open(path, "w"))
+    except Exception as e:
+        json.dump({"err": time.time(), "why": repr(e)}, open(path, "w"))
         raise
     json.dump(data, open(path, "w"))
     return data
@@ -108,17 +120,18 @@ def main():
     write_now(song)
     header = f"{song['t']} — {song['a']}"
     opts = "emojize=false symbolize=false"
-    karaoke = f"🎤 Karaoke window (buka/tutup) | bash={__file__} param1=karaoke terminal=false refresh=false"
+    actions = (f"🔄 Cari lirik lagi | bash={__file__} param1=refetch terminal=false refresh=true\n"
+               f"🎤 Karaoke window (buka/tutup) | bash={__file__} param1=karaoke terminal=false refresh=false")
     try:
         lyr = lyrics(song)
     except Exception:
-        print(f"♪ {esc(header)} | length=60 {opts}\n---\nGagal ambil lirik, coba lagi {RETRY_AFTER}s | color=#f38ba8\n{karaoke}")
+        print(f"♪ {esc(header)} | length=60 {opts}\n---\nGagal ambil lirik, coba lagi {RETRY_AFTER}s | color=#f38ba8\n{actions}")
         return
     src = f"{esc(header)} · {lyr['src']}" if lyr["src"] else esc(header)
 
     lines = sorted(lyr["lines"])
     if not lines:
-        print(f"♪ {esc(header)} | length=60 {opts}\n---\n{src} | size=12 color=#9399b2 {opts}\n{karaoke}\n---")
+        print(f"♪ {esc(header)} | length=60 {opts}\n---\n{src} | size=12 color=#9399b2 {opts}\n{actions}\n---")
         for l in lyr["plain"].splitlines() or ["Lirik gak ketemu"]:
             print(f"{esc(l)} | {opts}" if l.strip() else "♪ | color=#6c7086 size=8")
         return
@@ -130,7 +143,7 @@ def main():
     print(f"{icon} {esc(cur) if cur else esc(header)} | length=60 {opts}")
     print("---")
     print(f"{src} | size=12 color=#9399b2 {opts}")
-    print(karaoke)
+    print(actions)
     print("---")
     for n in range(max(0, i - 3), min(len(lines), i + 8)):
         style = "color=#fab387" if n == i else "color=#9399b2"
@@ -138,4 +151,4 @@ def main():
 
 
 if __name__ == "__main__":
-    toggle_karaoke() if sys.argv[1:] == ["karaoke"] else main()
+    {"karaoke": toggle_karaoke, "refetch": refetch}.get(sys.argv[1] if len(sys.argv) > 1 else "", main)()
