@@ -6,13 +6,16 @@
 # <swiftbar.hideSwiftBar>true</swiftbar.hideSwiftBar>
 # Lirik sinkron lagu YT Music (Brave) dari LiriQo (Apple Music, Musixmatch, LRCLIB, YT Music, dll).
 # Butuh: Brave > View > Developer > Allow JavaScript from Apple Events.
-import hashlib, json, os, socket, subprocess, sys, time, urllib.parse, urllib.request, uuid
+import hashlib, json, os, re, socket, subprocess, sys, time, urllib.parse, urllib.request, uuid
 
 OFFSET = 0.5  # detik; naikin kalau lirik telat, turunin kalau kecepetan
 CACHE = os.path.expanduser("~/.cache/swiftbar-lyrics")
 # jendela karaoke melayang: source di sebelah repo (gak di folder plugin, biar gak ke-stow jadi plugin)
 KARAOKE_SRC = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "swiftbar-karaoke", "karaoke.swift")
 KARAOKE_BIN = os.path.join(CACHE, "lyrics-karaoke")
+ROMAJI_SRC = os.path.join(os.path.dirname(KARAOKE_SRC), "romaji.swift")
+ROMAJI_BIN = os.path.join(CACHE, "lyrics-romaji")
+KANA = re.compile(r"[\u3040-\u30ff]")  # hiragana/katakana; lirik Mandarin gak ada kana -> gak di-romaji
 RETRY_AFTER = 60  # detik; jangan spam LiriQo tiap detik pas lagi error
 API = "https://api.liriqo-alfarrizi.my.id/v1/lyrics?"
 # LiriQo wajibin User-Agent + X-Client-ID yang stabil per instalasi (mulai 7 Jan 2027)
@@ -46,11 +49,51 @@ def fetch(song):
     q = ({"v": song["id"]} if song.get("id") else
          {"title": song["t"], "artist": song["a"].split(",")[0].split(" & ")[0],
           **({"duration": round(song["d"])} if song.get("d") else {})})
-    with urllib.request.urlopen(urllib.request.Request(API + urllib.parse.urlencode(q), headers=HEADERS), timeout=20) as r:
-        p = json.load(r).get("primary") or {}
-    return {"lines": [[l["start"] / 1000, l.get("text", "")] for l in p.get("timed") or []],
-            "plain": p.get("plain") or "",
-            "src": p.get("upstreamProvider") or p.get("provider") or ""}
+    # full=1: semua provider yang nemu (default "quality" cuma balikin 1 terbaik)
+    with urllib.request.urlopen(urllib.request.Request(API + urllib.parse.urlencode({**q, "full": 1}), headers=HEADERS), timeout=30) as r:
+        res = json.load(r)
+    # semua source yang ketemu (primary = tracks[0]), buat switcher di menu
+    tracks = [{"lines": [[l["start"] / 1000, l.get("text", "")] for l in t.get("timed") or []],
+               "plain": t.get("plain") or "",
+               "src": t.get("upstreamProvider") or t.get("provider") or "",
+               "sync": t.get("syncLevel") or ""}
+              for t in res.get("tracks") or [res.get("primary") or {}]]
+    tracks = [t for t in tracks if t["lines"] or t["plain"].strip()]
+    for t in tracks:
+        romanize(t)
+    return select({"tracks": tracks, "full": True}, 0)
+
+
+def build(src, out):
+    if not os.path.exists(out) or os.path.getmtime(src) > os.path.getmtime(out):
+        os.makedirs(CACHE, exist_ok=True)
+        subprocess.run(["swiftc", "-O", src, "-o", out], check=True)
+
+
+def romanize(t):
+    # lirik Jepang -> romaji (in place); gagal romaji = tetap tampil teks asli
+    texts = [l[1] for l in t["lines"]] + t["plain"].splitlines()
+    if not any(KANA.search(x) for x in texts):
+        return
+    try:
+        build(ROMAJI_SRC, ROMAJI_BIN)
+        out = subprocess.run([ROMAJI_BIN], input="\n".join(x.replace("\n", " ") for x in texts) + "\n",
+                             capture_output=True, text=True, timeout=10, check=True).stdout.split("\n")[:len(texts)]
+    except Exception:
+        return
+    if len(out) != len(texts):
+        return
+    for l, r in zip(t["lines"], out):
+        l[1] = r
+    t["plain"] = "\n".join(out[len(t["lines"]):])
+    t["romaji"] = True
+
+
+def select(data, n):
+    # source aktif ditaruh di top-level (lines/plain/src) -> yang dibaca menu & jendela karaoke
+    t = data["tracks"][n] if 0 <= n < len(data["tracks"]) else {"lines": [], "plain": "", "src": ""}
+    data.update(sel=n, lines=t["lines"], plain=t["plain"], src=t["src"])
+    return data
 
 
 def song_key(song):
@@ -69,9 +112,7 @@ def write_now(song):
 def toggle_karaoke():
     if subprocess.run(["pkill", "-x", "lyrics-karaoke"]).returncode == 0:
         return  # lagi jalan -> ditutup
-    if not os.path.exists(KARAOKE_BIN) or os.path.getmtime(KARAOKE_SRC) > os.path.getmtime(KARAOKE_BIN):
-        os.makedirs(CACHE, exist_ok=True)
-        subprocess.run(["swiftc", "-O", KARAOKE_SRC, "-o", KARAOKE_BIN], check=True)
+    build(KARAOKE_SRC, KARAOKE_BIN)
     subprocess.Popen([KARAOKE_BIN], start_new_session=True,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -86,22 +127,37 @@ def refetch():
             pass
 
 
+def switch_source(n):
+    song = now_playing()
+    path = os.path.join(CACHE, song_key(song) + ".json") if song and song.get("t") else ""
+    if path and os.path.exists(path):
+        data = json.load(open(path))
+        if "tracks" in data:
+            save(path, select(data, int(n)))
+
+
+def save(path, data):
+    # atomic: jendela karaoke baca file ini 10x/detik
+    json.dump(data, open(path + ".tmp", "w"))
+    os.replace(path + ".tmp", path)
+
+
 def lyrics(song):
     key = song_key(song)
     path = os.path.join(CACHE, key + ".json")
     if os.path.exists(path):
         data = json.load(open(path))
-        if "err" not in data:
+        if data.get("full"):  # cache format lama (tanpa semua source/romaji) -> fetch ulang
             return data
-        if time.time() - data["err"] < RETRY_AFTER:
+        if time.time() - data.get("err", 0) < RETRY_AFTER:
             raise RuntimeError("backoff")
     os.makedirs(CACHE, exist_ok=True)
     try:
         data = fetch(song)
     except Exception as e:
-        json.dump({"err": time.time(), "why": repr(e)}, open(path, "w"))
+        save(path, {"err": time.time(), "why": repr(e)})
         raise
-    json.dump(data, open(path, "w"))
+    save(path, data)
     return data
 
 
@@ -128,6 +184,12 @@ def main():
         print(f"♪ {esc(header)} | length=60 {opts}\n---\nGagal ambil lirik, coba lagi {RETRY_AFTER}s | color=#f38ba8\n{actions}")
         return
     src = f"{esc(header)} · {lyr['src']}" if lyr["src"] else esc(header)
+    tracks = lyr["tracks"]
+    if len(tracks) > 1:  # submenu ganti source; pilihan disimpen per lagu
+        actions += f"\n🎚 Source: {esc(lyr['src'])} | {opts}" + "".join(
+            f"\n--{'✓ ' if n == lyr['sel'] else '    '}{esc(t['src'])} ({t['sync'] or '?'}{', romaji' if t.get('romaji') else ''})"
+            f" | bash={__file__} param1=source param2={n} terminal=false refresh=true {opts}"
+            for n, t in enumerate(tracks))
 
     lines = sorted(lyr["lines"])
     if not lines:
@@ -151,4 +213,5 @@ def main():
 
 
 if __name__ == "__main__":
-    {"karaoke": toggle_karaoke, "refetch": refetch}.get(sys.argv[1] if len(sys.argv) > 1 else "", main)()
+    cmd, *args = sys.argv[1:] or [""]
+    {"karaoke": toggle_karaoke, "refetch": refetch, "source": switch_source}.get(cmd, main)(*args)

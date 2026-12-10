@@ -89,7 +89,9 @@ func fit() {
 }
 
 var loadedKey = ""
+var loadedAt = Date.distantPast
 var lines: [(Double, String)] = []
+var msg = ""
 
 func tick() {
     panel.ignoresMouseEvents = !NSEvent.modifierFlags.contains(.option)  // klik tembus kecuali ⌥ ditahan
@@ -99,9 +101,12 @@ func tick() {
     if age > 5 { return show("", "", "", "") }  // Brave ditutup / gak ada lagu / plugin berhenti
     let paused = now["paused"] as? Bool ?? false
 
-    if key != loadedKey { loadedKey = key; lines = [] }
-    var msg = "Nyari lirik…"
-    if lines.isEmpty, let l = readJSON(key + ".json") {  // file kecil; dibaca ulang sampai plugin selesai fetch
+    if key != loadedKey { loadedKey = key; loadedAt = .distantPast; lines = []; msg = "Nyari lirik…" }
+    // baca ulang tiap file cache berubah: selesai fetch / ganti source dari menu
+    let mtime = (try? FileManager.default.attributesOfItem(atPath: cache + "/" + key + ".json"))?[.modificationDate] as? Date
+    if let mtime, mtime != loadedAt, let l = readJSON(key + ".json") {
+        loadedAt = mtime
+        lines = []
         if l["err"] != nil {
             msg = "Gagal ambil lirik"
         } else if let arr = l["lines"] as? [[Any]], !arr.isEmpty {
