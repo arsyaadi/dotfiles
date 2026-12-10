@@ -19,8 +19,8 @@ func label(_ size: CGFloat, _ weight: NSFont.Weight, _ color: NSColor) -> NSText
     l.font = .systemFont(ofSize: size, weight: weight)
     l.textColor = color
     l.alignment = .center
-    l.maximumNumberOfLines = 2
-    l.lineBreakMode = .byTruncatingTail
+    l.maximumNumberOfLines = 0  // wrap tanpa batas; tinggi jendela ngikut (fit())
+    l.lineBreakMode = .byWordWrapping
     l.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     return l
 }
@@ -76,6 +76,18 @@ func show(_ h: String, _ a: String, _ b: String, _ c: String) {
     }
 }
 
+// lebar diatur user (resize), tinggi ngikutin isi; tepi atas tetap, jendela tumbuh ke bawah
+func fit() {
+    let w = panel.frame.width - 48
+    for l in [head, prev, cur, next] where l.preferredMaxLayoutWidth != w { l.preferredMaxLayoutWidth = w }
+    let h = max(panel.minSize.height, stack.fittingSize.height + 48)
+    var f = panel.frame
+    guard abs(f.height - h) > 1 else { return }
+    f.origin.y += f.height - h
+    f.size.height = h
+    panel.setFrame(f, display: true)
+}
+
 var loadedKey = ""
 var lines: [(Double, String)] = []
 
@@ -110,6 +122,6 @@ func tick() {
     show(h, i > 0 ? lines[i - 1].1 : "", i >= 0 ? lines[i].1 : "", i + 1 < lines.count ? lines[i + 1].1 : "")
 }
 
-tick()
-Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in tick() }
+tick(); fit()
+Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in tick(); fit() }
 app.run()
