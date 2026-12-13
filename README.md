@@ -13,8 +13,9 @@ live config, so editing them here edits the real thing.
 |---|---|
 | `zsh` | `.zshrc` (oh-my-zsh, starship, aliases, the shell tricks below) |
 | `starship` | Prompt config |
-| `ghostty` | Terminal config |
+| `ghostty` | Terminal config (Maki theme; wallpaper `maki-bg.jpg` is gitignored, add your own) |
 | `zellij` | Multiplexer config |
+| `fastfetch` | System info with an image logo (`maki.png` is gitignored, add your own) |
 | `yazi` | Yazi config for the ssh file sidebar (single column, hidden files shown) |
 | `nvim`, `lvim`, `zed` | Editor configs |
 | `swiftbar` | Menu bar plugins |
@@ -54,7 +55,7 @@ That lives in its own repo now: [pr-tools](https://github.com/arsyaadi/pr-tools)
 git clone git@github.com:arsyaadi/dotfiles.git ~/Desktop/projects/dotfiles
 cd ~/Desktop/projects/dotfiles
 brew bundle --file=Brewfile
-stow -t ~ zsh starship ghostty zellij yazi nvim lvim zed swiftbar
+stow -t ~ zsh starship ghostty zellij fastfetch yazi nvim lvim zed swiftbar
 curl -fsSL https://raw.githubusercontent.com/arsyaadi/pr-tools/main/install.sh | bash
 ```
 

@@ -6,3 +6,7 @@
 # app state, not config
 zed/.config/zed/conversations/
 zed/.config/zed/prompts/
+
+# wallpaper/gambar pribadi, gak di-push (repo public)
+ghostty/.config/ghostty/*.jpg
+fastfetch/.config/fastfetch/*.png

@@ -161,7 +161,42 @@ require("lazy").setup({
 -- Plugin Config
 -- =================
 
--- Theme
+-- Theme (transparan biar wallpaper Ghostty keliatan)
+-- Palette Maki ditimpa ke slot warna mocha: keyword=mauve, function=blue, string=green, type=yellow, number=peach
+require("catppuccin").setup({
+    flavour = "mocha",
+    transparent_background = true,
+    color_overrides = {
+        mocha = {
+            rosewater = "#e8d9c4",
+            flamingo = "#d9a89c",
+            pink = "#b898b2",
+            mauve = "#7cc4b2",
+            red = "#c95a50",
+            maroon = "#c97a70",
+            peach = "#d49a6a",
+            yellow = "#c9a54a",
+            green = "#a3c48f",
+            teal = "#6fbf8e",
+            sky = "#9edccb",
+            sapphire = "#7fb5b8",
+            blue = "#7fa8c4",
+            lavender = "#a8c2b8",
+            text = "#d8dcd3",
+            subtext1 = "#c2c7bd",
+            subtext0 = "#aab0a5",
+            overlay2 = "#949b91",
+            overlay1 = "#7d857b",
+            overlay0 = "#5c6660",
+            surface2 = "#4a524c",
+            surface1 = "#3a413c",
+            surface0 = "#2a302c",
+            base = "#1a1d1b",
+            mantle = "#151816",
+            crust = "#101211",
+        },
+    },
+})
 vim.cmd.colorscheme("catppuccin")
 
 -- nvim-tree

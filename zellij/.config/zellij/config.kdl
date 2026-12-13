@@ -284,7 +284,30 @@ web_client {
 // Default: default
 // 
 // theme "dracula"
- 
+theme "maki"
+
+themes {
+    maki {
+        fg "#d8dcd3"
+        bg "#3f5e52"
+        black "#1a1d1b"
+        red "#a3423a"
+        green "#7cc4b2"
+        yellow "#c9a54a"
+        blue "#5f8aa6"
+        magenta "#9c7a96"
+        cyan "#7cc4b2"
+        white "#d8dcd3"
+        orange "#c9a54a"
+    }
+}
+
+ui {
+    pane_frames {
+        rounded_corners true
+    }
+}
+
 // Theme to use when the host terminal reports a dark color palette.
 // Requires `theme_light` to also be set; otherwise `theme` is used.
 // 

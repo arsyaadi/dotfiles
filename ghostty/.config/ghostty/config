@@ -1,6 +1,33 @@
 
-# 🌈 Theme
-theme = Catppuccin Frappe
+# 🗡 Theme: Maki (Catppuccin Frappe sebelumnya)
+background = #1a1d1b
+foreground = #d8dcd3
+cursor-color = #7cc4b2
+selection-background = #3f5e52
+selection-foreground = #f0f2ec
+palette = 0=#2a302c
+palette = 1=#a3423a
+palette = 2=#7fae7a
+palette = 3=#c9a54a
+palette = 4=#5f8aa6
+palette = 5=#9c7a96
+palette = 6=#7cc4b2
+palette = 7=#d8dcd3
+palette = 8=#5c6660
+palette = 9=#c95a50
+palette = 10=#9fcf98
+palette = 11=#e0c06a
+palette = 12=#7fa8c4
+palette = 13=#b898b2
+palette = 14=#9edccb
+palette = 15=#f0f2ec
+
+# Wallpaper: dicampur sama background biar teks tetep kebaca, Maki di kanan
+background-image = ~/.config/ghostty/maki-bg.jpg
+background-image-opacity = 0.35
+background-image-fit = cover
+background-image-position = center-right
+unfocused-split-opacity = 0.85
 
 # Transparency vibes
 # background-opacity = 0.65

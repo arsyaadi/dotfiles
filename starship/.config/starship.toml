@@ -4,9 +4,32 @@
 # Inserts a blank line between shell prompts
 add_newline = true
 
-# Replace the '❯' symbol in the prompt with '➜'
-[character] # The name of the module we are configuring is 'character'
-success_symbol = '[➜](bold green)' # The 'success_symbol' segment is being set to '➜' with the color 'bold green'
+palette = "maki"
+
+[palettes.maki]
+mint = "#7cc4b2"
+forest = "#3f5e52"
+gold = "#c9a54a"
+blood = "#a3423a"
+ash = "#5c6660"
+bone = "#d8dcd3"
+
+[character]
+success_symbol = '[呪 ❯](bold mint)'
+error_symbol = '[呪 ❯](bold blood)'
+
+[directory]
+style = "bold bone"
+
+[git_branch]
+symbol = " "
+style = "mint"
+
+[git_status]
+style = "gold"
+
+[cmd_duration]
+style = "ash"
 
 # Disable the package module, hiding it from the prompt completely
 [package]
